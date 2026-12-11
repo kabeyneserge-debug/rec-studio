@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Boussole Business",
+  "short_name": "Boussole",
+  "description": "Ta boussole business : des idées concrètes, des modules IA guidés et un business plan de A à Z.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FA",
+  "theme_color": "#F5651E",
+  "categories": ["business", "education", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Installer / partager", "url": "./installer.html", "icons": [ { "src": "icon-192.png", "sizes": "192x192" } ] }
+  ]
+}
