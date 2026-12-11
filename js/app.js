@@ -12,6 +12,7 @@ import { viewCameras, viewCamera, viewObjectifs } from './views-gear.js';
 import { viewEclairage, viewSon, viewImage } from './views-craft.js';
 import { viewCadrage, viewMontage, viewFormations, viewCourse } from './views-learn.js';
 import { viewAssistant } from './views-assistant.js';
+import { viewCoach } from './views-coach.js';
 import { viewInstall, registerUpdates } from './views-install.js';
 import { THREE } from './engine.js';
 
@@ -27,6 +28,7 @@ export const ROUTES = [
   { id: 'cadrage', c: 'lime', label: 'Cadrage', icon: 'frame', view: viewCadrage, n: '07', desc: 'Valeurs de plan, angles et mouvements en 3D.' },
   { id: 'montage', c: 'sky', label: 'Montage', icon: 'edit', view: viewMontage, n: '08', desc: 'Organisation, synchronisation, étalonnage, export.' },
   { id: 'installer', c: 'slate', label: 'Installer l\'application', icon: 'download', view: viewInstall, desc: 'Téléphone, tablette, ordinateur.' },
+  { id: 'coach', c: 'red', label: 'Coach REC', icon: 'spark', view: viewCoach, n: '10', desc: 'Il te pose les questions, puis te dit la puissance de chaque lampe, la température, les distances et les réglages.' },
   { id: 'tournage', c: 'coral', label: 'Assistant de réalisation', icon: 'wand', view: viewAssistant, n: '09', desc: 'Décrivez votre tournage : objectif, réglages, lumières, micros, calculés et expliqués.' },
 ];
 
@@ -36,11 +38,11 @@ function buildShell() {
   const link = (r) => `<a href="#${r.id}" data-r="${r.id}" data-c="${r.c || 'slate'}"><span class="nb">${icon(r.icon)}</span><span>${esc(r.label)}</span></a>`;
   const L = (id) => link(ROUTES.find((r) => r.id === id));
   rail.innerHTML = `<a class="brand" href="#accueil">${LOGO}<span><b class="wm"><strong>RE${MARK()}</strong> STUDIO</b><small>Studio de formation</small></span></a>
-    <nav class="nav">${L('accueil')}${L('tournage')}${L('studio')}${L('formations')}<div class="sec">Matériel</div>${L('cameras')}${L('objectifs')}${L('eclairage')}${L('son')}<div class="sec">Savoir-faire</div>${L('image')}${L('cadrage')}${L('montage')}<div class="sec">Application</div>${L('installer')}</nav>
+    <nav class="nav">${L('accueil')}${L('coach')}${L('tournage')}${L('studio')}${L('formations')}<div class="sec">Matériel</div>${L('cameras')}${L('objectifs')}${L('eclairage')}${L('son')}<div class="sec">Savoir-faire</div>${L('image')}${L('cadrage')}${L('montage')}<div class="sec">Application</div>${L('installer')}</nav>
     <div class="rail-foot">Version ${APP_VERSION}<br>Compte et synchronisation ${soon()}</div>`;
   const tb = $('#tabbar');
-  const mob = ['accueil', 'tournage', 'studio', 'objectifs'];
-  tb.innerHTML = mob.map((id) => { const r = ROUTES.find((x) => x.id === id); return `<a href="#${id}" data-r="${id}">${icon(r.icon)}<span>${id === 'tournage' ? 'Assistant' : id === 'studio' ? 'Studio 3D' : r.label}</span></a>`; }).join('') + `<button id="more">${icon('menu')}<span>Modules</span></button>`;
+  const mob = ['accueil', 'coach', 'tournage', 'studio'];
+  tb.innerHTML = mob.map((id) => { const r = ROUTES.find((x) => x.id === id); return `<a href="#${id}" data-r="${id}">${icon(r.icon)}<span>${id === 'tournage' ? 'Assistant' : id === 'studio' ? 'Studio 3D' : id === 'coach' ? 'Coach' : r.label}</span></a>`; }).join('') + `<button id="more">${icon('menu')}<span>Modules</span></button>`;
   const sheet = $('#sheet'), bg = $('#sheetbg');
   sheet.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Tous les modules</b><button class="ibtn" id="closeSheet">${icon('close')}</button></div><nav class="nav">${ROUTES.map(link).join('')}</nav>`;
   const close = () => { sheet.classList.remove('open'); bg.classList.remove('open'); };
@@ -108,12 +110,13 @@ function viewHome(root, ctx) {
         <div class="hh-badges"><span>🎥 Assistant de tournage</span><span>✨ IA intégrée</span><span>📴 Marche hors connexion</span></div>
         <h2>Filmez comme un pro,<br><em>dès aujourd'hui.</em></h2>
         <p class="lead">Dites ce que vous voulez filmer. REC STUDIO vous donne le bon objectif, les réglages exacts, la place des lumières et des micros… et vous montre tout en 3D.</p>
-        <div class="row" style="margin-top:6px;gap:10px;flex-wrap:wrap"><a class="btn pri big" href="#tournage">${icon('wand')}Commencer mon tournage</a><a class="btn glass big" href="#tournage" data-scan="1">📸 Montrer ma pièce</a></div>
+        <div class="row" style="margin-top:6px;gap:10px;flex-wrap:wrap"><a class="btn pri big" href="#tournage">${icon('wand')}Commencer mon tournage</a><a class="btn glass big" href="#coach">🎬 Coach lumière</a><a class="btn glass big" href="#tournage" data-scan="1">📸 Montrer ma pièce</a></div>
       </div>
       <div class="hero-3d"><div class="stage" id="heroStage"></div><span class="lbl" style="color:#d9d8ff">${esc(cam.brand)} ${esc(cam.name)} · faites-la pivoter</span></div>
     </section>
     <div class="sec-h"><div><h2>Que voulez-vous filmer ?</h2><p>Un clic, et l'assistant prépare toute l'installation.</p></div></div>
     <div class="qs">${QS.map(([id, e, t, d, c]) => `<a href="#tournage" data-shoot="${id}" data-c="${c}"><span class="qe">${e}</span><b>${esc(t)}</b><small>${esc(d)}</small></a>`).join('')}</div>
+    <a class="cx-cta" href="#coach" data-c="red"><span class="cx-av big">🎬</span><div><span class="eyebrow">Nouveau · Coach REC</span><h3>« Ma lampe, je la mets à combien ? À quelle distance ? »</h3><p>Le Coach te pose d'abord ses questions (dedans ou dehors, soleil, ombre, fenêtre, tes lampes). Puis il te donne tout : puissance en %, température en Kelvin, distance en mètres, réglages caméra. Et il te fait progresser de débutant à pro.</p></div><span class="btn pri">${icon('spark')}Parler au Coach</span></a>
     <div class="scan-cta" style="margin-top:18px"><span class="sc-ic">📸</span><div><h3>Montrez-moi votre pièce, je m'occupe du reste</h3><p>Prenez 2 ou 3 photos (ou une courte vidéo) de l'endroit où vous filmez. L'IA mesure la pièce, repère les fenêtres et le meilleur fond, puis place la caméra, les lumières et les micros pour vous.</p></div><a class="btn pri" href="#tournage" data-scan="1">Envoyer des photos</a></div>
     <div class="grid g3" style="margin-top:18px">
       <div class="card row" style="gap:16px;flex-wrap:nowrap"><div class="ring" style="--p:${p.pct}" data-v="${p.pct}%"></div><div class="stat"><b>${p.done}/${p.total}</b><span>formations terminées</span><a href="#cours-${next.id}">Continuer : ${esc(next.title)} ${icon('arrow')}</a></div></div>

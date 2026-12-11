@@ -22,7 +22,7 @@ export function pushRecent(item) {
   state.recent = [item, ...state.recent.filter((r) => r.href !== item.href)].slice(0, 6); save();
 }
 
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.9.0';
 export const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
 export const THEMES = [
   { id: 'couleurs', name: 'Couleurs', desc: 'Vif et chaleureux (par défaut)', sw: ['#20224a', '#ff7f7f', '#c58cff'] },
