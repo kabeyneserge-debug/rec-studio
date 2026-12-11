@@ -1,0 +1,62 @@
+{
+  "name": "REC STUDIO",
+  "short_name": "Rec Studio",
+  "description": "Apprendre à maîtriser l'image, le son et l'art de filmer : assistant de réalisation, studio 3D, formations.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./#accueil",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#0b0b0c",
+  "theme_color": "#1b2734",
+  "categories": [
+    "education",
+    "photo",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Assistant de réalisation",
+      "url": "./#tournage",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Studio 3D",
+      "url": "./#studio",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}
