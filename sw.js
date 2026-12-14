@@ -107,6 +107,8 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 self.addEventListener('fetch', (e) => {
+  // les autres applis hébergées dans le même dépôt (ex. boussole/) gèrent elles-mêmes leur cache
+  if (/\/boussole\//.test(new URL(e.request.url).pathname)) return;
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // bibliothèques (Three.js, polices, QR) : copie locale, rafraîchie en arrière-plan
