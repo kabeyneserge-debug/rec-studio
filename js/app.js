@@ -13,6 +13,7 @@ import { viewEclairage, viewSon, viewImage } from './views-craft.js';
 import { viewCadrage, viewMontage, viewFormations, viewCourse } from './views-learn.js';
 import { viewAssistant } from './views-assistant.js';
 import { viewCoach } from './views-coach.js';
+import { viewSetups } from './views-setups.js';
 import { viewInstall, registerUpdates } from './views-install.js';
 import { THREE } from './engine.js';
 
@@ -29,6 +30,7 @@ export const ROUTES = [
   { id: 'montage', c: 'sky', label: 'Montage', icon: 'edit', view: viewMontage, n: '08', desc: 'Organisation, synchronisation, étalonnage, export.' },
   { id: 'installer', c: 'slate', label: 'Installer l\'application', icon: 'download', view: viewInstall, desc: 'Téléphone, tablette, ordinateur.' },
   { id: 'coach', c: 'red', label: 'Coach REC', icon: 'spark', view: viewCoach, n: '10', desc: 'Il te pose les questions, puis te dit la puissance de chaque lampe, la température, les distances et les réglages.' },
+  { id: 'angles', c: 'lime', label: 'Angles & caméras', icon: 'grid', view: viewSetups, n: '11', desc: 'Où placer 1 à 3 caméras : champ/contre-champ, profils, amorces, règle des 180°, en 3D.' },
   { id: 'tournage', c: 'coral', label: 'Assistant de réalisation', icon: 'wand', view: viewAssistant, n: '09', desc: 'Décrivez votre tournage : objectif, réglages, lumières, micros, calculés et expliqués.' },
 ];
 
@@ -38,7 +40,7 @@ function buildShell() {
   const link = (r) => `<a href="#${r.id}" data-r="${r.id}" data-c="${r.c || 'slate'}"><span class="nb">${icon(r.icon)}</span><span>${esc(r.label)}</span></a>`;
   const L = (id) => link(ROUTES.find((r) => r.id === id));
   rail.innerHTML = `<a class="brand" href="#accueil">${LOGO}<span><b class="wm"><strong>RE${MARK()}</strong> STUDIO</b><small>Studio de formation</small></span></a>
-    <nav class="nav">${L('accueil')}${L('coach')}${L('tournage')}${L('studio')}${L('formations')}<div class="sec">Matériel</div>${L('cameras')}${L('objectifs')}${L('eclairage')}${L('son')}<div class="sec">Savoir-faire</div>${L('image')}${L('cadrage')}${L('montage')}<div class="sec">Application</div>${L('installer')}</nav>
+    <nav class="nav">${L('accueil')}${L('coach')}${L('tournage')}${L('studio')}${L('angles')}${L('formations')}<div class="sec">Matériel</div>${L('cameras')}${L('objectifs')}${L('eclairage')}${L('son')}<div class="sec">Savoir-faire</div>${L('image')}${L('cadrage')}${L('montage')}<div class="sec">Application</div>${L('installer')}</nav>
     <div class="rail-foot">Version ${APP_VERSION}<br>Compte et synchronisation ${soon()}</div>`;
   const tb = $('#tabbar');
   const mob = ['accueil', 'coach', 'tournage', 'studio'];

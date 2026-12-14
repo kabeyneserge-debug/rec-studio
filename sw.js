@@ -1,6 +1,6 @@
 // Service de mise à jour et de fonctionnement hors connexion
 // La version change à chaque publication : l'application propose alors la mise à jour.
-const VERSION = '0.9.0-d5d0bc9980';
+const VERSION = '1.0.0-6d5ffc6d37';
 const SHELL = `drli-shell-${VERSION}`;
 const RUNTIME = 'drli-runtime-v1';
 const FILES = [
@@ -12,16 +12,20 @@ const FILES = [
   "./vendor/addons/controls/OrbitControls.js",
   "./vendor/addons/lights/RectAreaLightUniformsLib.js",
   "./vendor/addons/lights/RectAreaLightTexturesLib.js",
+  "./vendor/addons/environments/RoomEnvironment.js",
+  "./vendor/addons/geometries/RoundedBoxGeometry.js",
   "./js/app.js",
   "./js/coach-data.js",
   "./js/coach.js",
   "./js/courses.js",
   "./js/data.js",
   "./js/engine.js",
+  "./js/models.js",
   "./js/optics.js",
   "./js/planner.js",
   "./js/roadmap.js",
   "./js/scene-ui.js",
+  "./js/setups.js",
   "./js/tutos-pro.js",
   "./js/tutos-son.js",
   "./js/ui.js",
@@ -31,6 +35,7 @@ const FILES = [
   "./js/views-gear.js",
   "./js/views-install.js",
   "./js/views-learn.js",
+  "./js/views-setups.js",
   "./js/vision.js",
   "./img/env-atelier.jpg",
   "./img/env-beauty.jpg",

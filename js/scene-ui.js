@@ -9,7 +9,7 @@ export function mountViewport(host, opts = {}) {
     <div class="vf"><div class="thirds"></div><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div><div class="rec"><i></i><span class="mono rl">REC</span></div><div class="lbl"></div></div>
     <div class="hud"></div><div class="qlabels"><span>Vue libre (glissez pour tourner)</span><span>Dessus</span><span>Côté</span><span class="qcam">Image de la caméra</span></div></div>`);
   host.appendChild(vp);
-  const studio = new Studio(vp, opts);
+  const studio = new Studio(vp, opts); window.__studio = studio;
   studio.pipBottom = 0;
   const tools = $('.vtools', vp), vf = $('.vf', vp), hud = $('.hud', vp), thirds = $('.thirds', vf);
   const views = [

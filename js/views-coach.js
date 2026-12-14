@@ -10,6 +10,8 @@ import { CAMERAS, LENSES } from './data.js';
 import { state, save, h, $, $$, esc, icon, toast } from './ui.js';
 import { coachPlan, planText, parseSituation, searchKB, defaultAnswers, cameraFacts, modsFor, STYLES } from './coach.js';
 import { LAMPS, lampById, modById, OUTDOOR, WINDOWS_C, SKIN, LEVELS, MISSIONS, KB } from './coach-data.js';
+import { SETUPS } from './setups.js';
+import { schemaSVG } from './views-setups.js';
 
 let AI = null, DICT = null, aiTried = false;
 async function initAI() {
@@ -82,6 +84,11 @@ const ANS_LABEL = (q, A) => {
   return o ? o[1].replace(/^[^\wÀ-ÿ]+\s/, '') : String(v);
 };
 
+function anglesFor(A) {
+  const n = +A.people || 1;
+  const ids = n >= 3 ? ['table3', 'croise', 'canape'] : n === 2 ? (A.style === 'cine' || A.style === 'drama' ? ['amorce', 'profils', 'croise'] : ['croise', 'canape', 'amorce']) : ['face', 'interview', 'demo'];
+  return ids.map((id) => SETUPS.find((s) => s.id === id)).filter(Boolean);
+}
 // =============================================================================
 export function viewCoach(root, ctx) {
   const C = getC();
@@ -244,11 +251,13 @@ Texte : """${text.slice(0, 800)}"""`;
           <div class="card"><h3 class="cx-h2">${icon('camera')} Réglages de la caméra · ${esc(P.meta.cam.name)}</h3><table class="cx-set">${P.camRows.map((r) => `<tr><th>${esc(r.k)}</th><td><b>${esc(r.v)}</b>${lvl >= 2 || r.k === 'Balance des blancs' ? `<small>${esc(r.why)}</small>` : ''}</td></tr>`).join('')}</table></div>
         </div>
         <details class="card cx-fix"><summary>${icon('warn')} Si ça ne va pas à l'écran</summary>${P.fixes.map((f) => `<div><b>${esc(f.q)}</b><p>${esc(f.a)}</p></div>`).join('')}</details>
+        <div class="card"><h3 class="cx-h2">${icon('grid')} Où mettre ta ou tes caméras</h3><p class="cx-cap" style="margin:-4px 0 10px">Choisis un dispositif : je te le montre en 3D avec l'image de chaque caméra.</p><div class="cx-angles">${anglesFor(C.A).map((x) => `<a class="an-card" href="#angles" data-ang="${x.id}"><div class="an-mini">${schemaSVG(x, { small: true })}</div><b>${x.emoji} ${esc(x.name)}</b><small>${esc(x.tag)}</small></a>`).join('')}</div></div>
         <div class="card cx-learn"><h3 class="cx-h2">${icon('learn')} Ce que tu apprends avec ce tournage</h3><div class="cx-kbg">${P.learnList.filter((k) => k.lvl <= lvl + 1).map((k) => kbCard(k, lvl)).join('')}</div></div>
         ${lvl >= 3 ? `<details class="card"><summary><b>Comment le Coach a calculé</b></summary><ul class="dots" style="margin-top:8px"><li>Lumière nécessaire au visage : 330 × N² ÷ (temps × ISO)${P.meta.log ? ' × 2 pour le Log' : ''} = ≈ ${Math.round(P.meta.E)} lux.</li><li>Lumière d'une lampe : lux à 1 m (fiche fabricant) × perte du modificateur ÷ distance².</li>${P.lights.map((l) => `<li>${esc(l.roleName)} : ${esc(l.lamp.src || '')} ; ${esc(l.mod.name)} (perte estimée ${l.mod.useRefl ? '0' : l.mod.loss} stop) → ${Math.round(l.target)} lx visés ÷ ${Math.round((l.target / l.pct) * 100)} lx disponibles à ${l.d.toFixed(2).replace('.', ',')} m = ${l.pct} %.</li>`).join('')}${P.meta.natLux ? `<li>Lumière naturelle estimée au visage : ≈ ${Math.round(P.meta.natLux)} lux (valeurs typiques, à vérifier à l'écran).</li>` : ''}</ul></details>` : ''}
         <div class="cx-acts"><button class="btn" id="copy">${icon('list')}Copier la fiche</button><button class="btn" id="askF">${icon('spark')}Poser une question sur cette fiche</button><button class="btn" id="redo">${icon('restart')}Recommencer</button><a class="btn" href="#tournage">${icon('cube')}Voir en 3D (assistant)</a></div>
       </section>`;
     $$('.cx-step input', host).forEach((cb) => (cb.onchange = () => { stepState[cb.dataset.i] = cb.checked; save(); cb.closest('li').classList.toggle('done', cb.checked); const all = $$('.cx-step input', host).every((x) => x.checked); if (all) toast('Bravo, ton installation est prête ! 🎬'); }));
+    $$('[data-ang]', host).forEach((a) => (a.onclick = () => { state.angles = { ...(state.angles || {}), sel: a.dataset.ang }; save(); }));
     $('#copy', host).onclick = async () => { try { await navigator.clipboard.writeText(planText(P)); toast('Fiche copiée.'); } catch (_) { toast('Copie impossible sur ce navigateur.'); } };
     $('#askF', host).onclick = () => setTab('questions');
     $('#redo', host).onclick = () => { C.ansOpen = false; C.A = defaultAnswers(state.camId); C.done = {}; C.say = ''; save(); renderTournage(); window.scrollTo?.(0, 0); };

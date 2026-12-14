@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { furnitureHQ, buildCameraBody, buildLens, setLensLength, buildTripodLeg, buildFluidHead, contactShadow, rb, lathe, M, fabricTex, headGeometry, faceZ, beardMesh } from './models.js';
 RectAreaLightUniformsLib.init();
 import { ENVIRONMENTS } from './data.js';
 import { dof } from './optics.js';
@@ -100,6 +102,7 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 // ---------------------------------------------------------------------------
 const WOOD = 0xb88b62, FABRIC = 0x9db2b6, DARK = 0x55595e;
 export function buildFurniture(type, opts = {}) {
+  const hq = furnitureHQ(type, opts); if (hq) return hq;
   const g = new THREE.Group();
   const add = (geo, color, x, y, z, o) => { const m = mesh(geo, mat(color, o)); m.position.set(x, y, z); g.add(m); return m; };
   switch (type) {
@@ -215,9 +218,12 @@ export const FURNITURE_NAMES = { chair: 'Chaise', sofa: 'Canapé', pouf: 'Pouf',
 // PERSONNAGE ARTICULÉ
 // ---------------------------------------------------------------------------
 const LOOKS = [
-  { skin: 0xd9a888, shirt: 0x2aa198, pants: 0x3c5875, hair: 0x3b2a20 },
-  { skin: 0xb07a58, shirt: 0xe0a93b, pants: 0x4a4f57, hair: 0x1f1712 },
-  { skin: 0x8a5a3e, shirt: 0xd9705f, pants: 0x2f4a66, hair: 0x15100c },
+  { skin: 0xd9a888, shirt: 0x2f6f73, pants: 0x34465c, hair: 0x3b2a20, hairStyle: 'short', eyes: 0x4a6a3a },
+  { skin: 0xb07a58, shirt: 0xe2c9a8, pants: 0x2b2f36, hair: 0x1f1712, hairStyle: 'long', knit: true, longSleeves: true, shoe: 0x6b4a33 },
+  { skin: 0x6e4630, shirt: 0xb85a4a, pants: 0x3a4a5e, hair: 0x120d0a, hairStyle: 'beard', sole: 0x2a2522 },
+  { skin: 0xe3b899, shirt: 0x5a6e8a, pants: 0x4a3f36, hair: 0x7a4a24, hairStyle: 'bun', longSleeves: true },
+  { skin: 0x8a5a3e, shirt: 0xe8e4dc, pants: 0x2f3a4a, hair: 0x15100c, hairStyle: 'curly' },
+  { skin: 0xc79474, shirt: 0x3e5641, pants: 0x2a2c30, hair: 0x2b1d14, hairStyle: 'short', longSleeves: true },
 ];
 export class Person {
   constructor(index = 0) {
@@ -229,46 +235,68 @@ export class Person {
     this.anchor.add(this.body);
     this.propHolder = new THREE.Group();
     this.anchor.add(this.propHolder);
-    const skin = mat(look.skin, { roughness: 0.55 });
-    const shirt = mat(look.shirt, { roughness: 0.8 }), pants = mat(look.pants, { roughness: 0.85 }), shoe = mat(0x2a2522), hair = mat(look.hair, { roughness: 0.9 });
+    const skin = new THREE.MeshPhysicalMaterial({ color: look.skin, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xffd9c4), sheenRoughness: 0.6 });
+    const shirt = M.fabric(look.shirt, look.knit ? 'knit' : 'weave', 4), pants = M.fabric(look.pants, 'denim', 5), shoe = M.leather(look.shoe ?? 0x2a2522), hair = M.matte(look.hair, 0.7);
+    const sole = M.matte(look.sole ?? 0xeae6df, 0.8);
     this.anchor.userData.ref = this;
     this.materials = { skin, shirt };
-    const cap = (r, l, m) => mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m);
+    const cap = (r, l, m) => mesh(new THREE.CapsuleGeometry(r, l, 8, 16), m);
+    this.blob = contactShadow(0.75, 0.6, 0.38); this.anchor.add(this.blob);
 
     this.pelvis = new THREE.Group(); this.pelvis.position.y = 0.95; this.body.add(this.pelvis);
-    const hipMesh = cap(0.13, 0.12, pants); hipMesh.rotation.z = Math.PI / 2; hipMesh.scale.set(1, 1, 0.8); this.pelvis.add(hipMesh);
+    const hip = mesh(lathe([[0, -0.13], [0.11, -0.125], [0.145, -0.06], [0.142, 0.0], [0.133, 0.06], [0, 0.07]], 28), pants); hip.scale.set(1, 1, 0.78); this.pelvis.add(hip);
+    const belt = mesh(new THREE.TorusGeometry(0.136, 0.012, 8, 40), M.leather(0x2a211b)); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.78, 1); belt.position.y = 0.055; this.pelvis.add(belt);
     this.spine = new THREE.Group(); this.spine.position.y = 0.05; this.pelvis.add(this.spine);
-    const torso = cap(0.16, 0.3, shirt); torso.position.y = 0.25; torso.scale.set(1.05, 1, 0.68); this.spine.add(torso);
-    const neck = cap(0.05, 0.06, skin); neck.position.y = 0.52; this.spine.add(neck);
-    this.head = new THREE.Group(); this.head.position.y = 0.66; this.spine.add(this.head);
-    const skull = mesh(new THREE.SphereGeometry(0.105, 32, 24), skin); skull.scale.set(0.92, 1.12, 1); this.head.add(skull);
-    const jaw = mesh(new THREE.SphereGeometry(0.075, 20, 14), skin); jaw.position.set(0, -0.06, 0.03); jaw.scale.set(1, 0.9, 1); this.head.add(jaw);
-    const nose = mesh(new THREE.ConeGeometry(0.018, 0.05, 12), skin); nose.position.set(0, -0.005, 0.11); nose.rotation.x = Math.PI / 2 + 0.25; this.head.add(nose);
+    const torso = mesh(lathe([[0, -0.03], [0.13, -0.03], [0.134, 0.06], [0.128, 0.17], [0.142, 0.29], [0.158, 0.39], [0.163, 0.45], [0.15, 0.5], [0.1, 0.535], [0.055, 0.55], [0, 0.552]], 32), shirt); torso.scale.set(1.08, 1, 0.64); this.spine.add(torso);
+    const collar = mesh(new THREE.TorusGeometry(0.056, 0.012, 8, 28), shirt); collar.rotation.x = Math.PI / 2 - 0.25; collar.position.set(0, 0.545, 0.008); this.spine.add(collar);
+    const neck = mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.12, 20), skin); neck.position.y = 0.58; this.spine.add(neck);
+    this.head = new THREE.Group(); this.head.position.y = 0.68; this.spine.add(this.head);
+    const skull = mesh(headGeometry(), skin); this.head.add(skull);
+    const lips = mesh(new THREE.CapsuleGeometry(0.0048, 0.022, 4, 10), new THREE.MeshStandardMaterial({ color: new THREE.Color(look.skin).lerp(new THREE.Color(0x9c4a44), 0.4), roughness: 0.45 })); lips.rotation.z = Math.PI / 2; lips.position.set(0, -0.056, faceZ(0, -0.056) - 0.0035); lips.scale.set(1, 1, 0.45); this.head.add(lips);
+    const browM = M.matte(look.hair, 0.8), white = M.matte(0xf4f1ec, 0.3), iris = new THREE.MeshPhysicalMaterial({ color: look.eyes ?? 0x3b2a1e, roughness: 0.15, clearcoat: 1 });
     for (const s of [-1, 1]) {
-      const brow = mesh(new THREE.SphereGeometry(0.03, 12, 8), skin); brow.position.set(0.035 * s, 0.035, 0.085); brow.scale.set(1.2, 0.6, 0.7); this.head.add(brow);
-      const eye = mesh(new THREE.SphereGeometry(0.012, 10, 8), mat(0x1b1410, { roughness: 0.2 })); eye.position.set(0.034 * s, 0.015, 0.093); this.head.add(eye);
-      const ear = mesh(new THREE.SphereGeometry(0.025, 10, 8), skin); ear.position.set(0.098 * s, 0, 0); ear.scale.set(0.5, 1, 0.8); this.head.add(ear);
-      const cheek = mesh(new THREE.SphereGeometry(0.035, 12, 8), skin); cheek.position.set(0.05 * s, -0.035, 0.07); this.head.add(cheek);
+      const ex = 0.031 * s, ey = 0.013, ez = faceZ(ex, ey);
+      const eye = mesh(new THREE.SphereGeometry(0.0115, 16, 12), white); eye.position.set(ex, ey, ez - 0.006); this.head.add(eye);
+      const ir = mesh(new THREE.SphereGeometry(0.0062, 14, 10), iris); ir.position.set(ex, ey, ez + 0.0035); this.head.add(ir);
+      const lid = mesh(new THREE.SphereGeometry(0.0125, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), skin); lid.position.copy(eye.position); lid.rotation.x = 0.35; this.head.add(lid);
+      const bx = 0.032 * s, by = 0.032, bz = faceZ(bx, by);
+      const brow = mesh(new THREE.CapsuleGeometry(0.0038, 0.024, 4, 8), browM); brow.position.set(bx, by, bz + 0.001); brow.rotation.set(-0.2, 0, Math.PI / 2 + 0.1 * s); this.head.add(brow);
+      const ear = mesh(new THREE.SphereGeometry(0.024, 14, 10), skin); ear.position.set(0.079 * s, 0.0, -0.008); ear.scale.set(0.4, 1, 0.72); this.head.add(ear);
     }
-    const hairM = mesh(new THREE.SphereGeometry(0.112, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hair); hairM.position.y = 0.012; hairM.scale.set(0.95, 1.1, 1.04); hairM.rotation.x = -0.25; this.head.add(hairM);
+    // coiffures
+    const style = look.hairStyle || 'short';
+    const cap0 = mesh(new THREE.SphereGeometry(0.1, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.56), hair); cap0.position.set(0, 0.014, -0.012); cap0.scale.set(0.86, 1.18, 1.1); cap0.rotation.x = -0.42; this.head.add(cap0);
+    if (style === 'long') { const back = mesh(new THREE.CapsuleGeometry(0.09, 0.16, 8, 16), hair); back.position.set(0, -0.08, -0.055); back.scale.set(1.0, 1, 0.55); this.head.add(back); for (const s of [-1, 1]) { const side = mesh(new THREE.CapsuleGeometry(0.03, 0.16, 6, 10), hair); side.position.set(0.075 * s, -0.07, -0.005); this.head.add(side); } }
+    else if (style === 'curly') { for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 0.02 + (i % 5) * 0.022; const c = mesh(new THREE.SphereGeometry(0.034, 12, 10), hair); c.position.set(Math.cos(a) * 0.08, y, Math.sin(a) * 0.088 - 0.02); this.head.add(c); } }
+    else if (style === 'bun') { const bun = mesh(new THREE.SphereGeometry(0.048, 18, 14), hair); bun.position.set(0, 0.1, -0.075); this.head.add(bun); }
+    else if (style === 'beard') { this.head.add(beardMesh(look.hair)); }
     // Bras
     this.arms = [-1, 1].map((s) => {
-      const sh = new THREE.Group(); sh.position.set(0.2 * s, 0.45, 0); this.spine.add(sh);
-      const up = cap(0.045, 0.22, shirt); up.position.y = -0.14; sh.add(up);
+      const sh = new THREE.Group(); sh.position.set(0.19 * s, 0.45, 0); this.spine.add(sh);
+      const deltoid = mesh(new THREE.SphereGeometry(0.058, 20, 14), shirt); deltoid.scale.set(1, 0.9, 0.9); sh.add(deltoid);
+      const up = cap(0.047, 0.2, shirt); up.position.y = -0.14; sh.add(up);
       const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
-      const fo = cap(0.038, 0.2, skin); fo.position.y = -0.13; el.add(fo);
-      const hand = mesh(new THREE.SphereGeometry(0.045, 12, 10), skin); hand.position.y = -0.28; hand.scale.set(0.8, 1.1, 0.5); el.add(hand);
+      const fo = cap(0.039, 0.19, look.longSleeves ? shirt : skin); fo.position.y = -0.13; el.add(fo);
+      const cuff = mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.03, 16), shirt); cuff.position.y = look.longSleeves ? -0.25 : 0.0; el.add(cuff);
+      const handG = new THREE.Group(); handG.position.y = -0.285; el.add(handG);
+      const palm = mesh(rb(0.072, 0.08, 0.03, 0.013), skin); palm.position.y = -0.015; handG.add(palm);
+      const fing = mesh(rb(0.066, 0.06, 0.024, 0.011), skin); fing.position.set(0, -0.07, 0.008); fing.rotation.x = 0.35; handG.add(fing);
+      const th = cap(0.012, 0.035, skin); th.position.set(-0.04 * s, -0.02, 0.02); th.rotation.z = 0.6 * s; handG.add(th);
+      handG.rotation.y = -s * Math.PI / 2 * 0.8;
       sh.rotation.z = 0.08 * s;
       return { sh, el, s };
     });
     // Jambes
     this.legs = [-1, 1].map((s) => {
-      const hip = new THREE.Group(); hip.position.set(0.09 * s, -0.02, 0); this.pelvis.add(hip);
-      const th = cap(0.07, 0.32, pants); th.position.y = -0.22; hip.add(th);
-      const kn = new THREE.Group(); kn.position.y = -0.45; hip.add(kn);
-      const sh = cap(0.055, 0.34, pants); sh.position.y = -0.22; kn.add(sh);
-      const ft = mesh(new THREE.BoxGeometry(0.1, 0.07, 0.25), shoe); ft.position.set(0, -0.46, 0.06); kn.add(ft);
-      return { hip, kn, s };
+      const hp = new THREE.Group(); hp.position.set(0.085 * s, -0.04, 0); this.pelvis.add(hp);
+      const th = mesh(lathe([[0, 0.02], [0.078, 0.0], [0.074, -0.12], [0.062, -0.3], [0.056, -0.42], [0, -0.44]], 20), pants); hp.add(th);
+      const kn = new THREE.Group(); kn.position.y = -0.43; hp.add(kn);
+      const knee = mesh(new THREE.SphereGeometry(0.058, 16, 12), pants); kn.add(knee);
+      const sh = mesh(lathe([[0, 0], [0.057, 0], [0.058, -0.12], [0.05, -0.36], [0.052, -0.42], [0, -0.42]], 20), pants); kn.add(sh);
+      const ftG = new THREE.Group(); ftG.position.set(0, -0.43, 0.05); kn.add(ftG);
+      const up = mesh(rb(0.095, 0.07, 0.24, 0.035, 4), shoe); up.position.y = 0.012; ftG.add(up);
+      const so = mesh(rb(0.1, 0.022, 0.255, 0.01, 2), sole); so.position.y = -0.03; ftG.add(so);
+      return { hip: hp, kn, s };
     });
     this.pose = 'standing';
     this.walkT = 0;
@@ -338,22 +366,20 @@ class CameraRig {
   constructor() {
     this.group = new THREE.Group(); this.group.userData.draggable = 'camera';
     this.head = new THREE.Group(); this.group.add(this.head);
-    const metal = mat(0x9aa2aa, { metalness: 0.6, roughness: 0.35 });
+    // trépied : moyeu, colonne, 3 jambes télescopiques, rotule fluide
     this.legs = [];
-    for (let i = 0; i < 3; i++) { const l = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1), metal); this.group.add(l); this.legs.push([l, i * 120 * D2R]); }
-    this.col = mesh(new THREE.CylinderGeometry(0.02, 0.02, 1), metal); this.group.add(this.col);
+    for (let i = 0; i < 3; i++) { const l = buildTripodLeg(); this.group.add(l); this.legs.push([l, i * 120 * D2R]); }
+    this.hub = mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.05, 24), M.plastic(0x1e2023, 0.45)); this.group.add(this.hub);
+    this.col = mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 16), M.metal(0x9aa0a6, 0.35)); this.group.add(this.col);
+    this.fluid = buildFluidHead(); this.fluid.position.y = -0.066; this.head.add(this.fluid);
+    this.blob = contactShadow(0.95, 0.95, 0.3); this.group.add(this.blob);
     this.pan = new THREE.Group(); this.head.add(this.pan);
     this.tilt = new THREE.Group(); this.pan.add(this.tilt);
-    const bodyM = mat(0x1e2124, { roughness: 0.45 });
-    const plate = mesh(new THREE.BoxGeometry(0.1, 0.03, 0.1), mat(0x6b737b, { metalness: 0.5 })); plate.position.set(0, -0.01, -0.01); this.tilt.add(plate);
-    const scr = mesh(new THREE.PlaneGeometry(0.075, 0.05), new THREE.MeshStandardMaterial({ color: 0x0b1416, emissive: 0x2a9d96, emissiveIntensity: 0.9 })); scr.position.set(0, 0.05, -0.056); scr.rotation.y = Math.PI; this.tilt.add(scr);
-    const evf = mesh(new THREE.BoxGeometry(0.045, 0.028, 0.06), bodyM); evf.position.set(-0.02, 0.105, -0.02); this.tilt.add(evf);
-    const body = mesh(new THREE.BoxGeometry(0.13, 0.09, 0.07), bodyM); body.position.set(0, 0.05, -0.02); this.tilt.add(body);
-    const grip = mesh(new THREE.BoxGeometry(0.035, 0.08, 0.05), bodyM); grip.position.set(0.06, 0.045, 0.02); this.tilt.add(grip);
-    this.lens = mesh(new THREE.CylinderGeometry(0.032, 0.032, 1, 24), mat(0x0e1012, { roughness: 0.35 })); this.lens.rotation.x = Math.PI / 2; this.tilt.add(this.lens);
-    this.ring = mesh(new THREE.TorusGeometry(0.031, 0.004, 8, 32), mat(0xc9302c, { emissive: 0xc9302c, emissiveIntensity: 0.4 })); this.tilt.add(this.ring);
-    const led = mesh(new THREE.SphereGeometry(0.008), mat(0xff2b2b, { emissive: 0xff2b2b, emissiveIntensity: 2 })); led.position.set(-0.05, 0.09, 0.016); this.tilt.add(led);
-    this.shoe = new THREE.Group(); this.shoe.position.set(0.02, 0.12, -0.02); this.tilt.add(this.shoe);
+    const parts = buildCameraBody(this.tilt); this.screenMat = parts.screenMat;
+    this.lensG = buildLens(); this.lensG.position.set(0, 0.045, 0.006); this.tilt.add(this.lensG);
+    // anneau de couleur (identifie la caméra A, B, C…)
+    this.ring = mesh(new THREE.TorusGeometry(0.0335, 0.0026, 10, 48), new THREE.MeshStandardMaterial({ color: 0xc9302c, emissive: 0xc9302c, emissiveIntensity: 0.5, roughness: 0.4 })); this.tilt.add(this.ring);
+    this.shoe = new THREE.Group(); this.shoe.position.set(0, 0.12, -0.022); this.tilt.add(this.shoe);
     setLayer(this.group, RIG_LAYER);
     this.height = 1.3; this.focal = 35; this.autoAim = true; this.yaw = 0; this.pitch = 0;
     this.setHeight(1.3); this.setFocal(35);
@@ -361,25 +387,27 @@ class CameraRig {
   setHeight(h) {
     this.height = h; const legLen = Math.max(0.3, h - 0.12);
     this.head.position.y = h - 0.05;
+    const topY = Math.max(0.35, h - 0.32);
     for (const [l, a] of this.legs) {
-      const spread = Math.min(0.45, legLen * 0.32);
-      const top = new THREE.Vector3(0, h - 0.15, 0), bot = new THREE.Vector3(Math.sin(a) * spread, 0, Math.cos(a) * spread);
-      l.position.copy(top).add(bot).multiplyScalar(0.5); l.scale.y = top.distanceTo(bot);
-      l.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(bot).normalize());
+      const spread = Math.min(0.5, legLen * 0.36);
+      const top = new THREE.Vector3(Math.sin(a) * 0.035, topY, Math.cos(a) * 0.035), bot = new THREE.Vector3(Math.sin(a) * spread, 0.0, Math.cos(a) * spread);
+      l.position.copy(top); l.scale.y = top.distanceTo(bot);
+      l.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), bot.clone().sub(top).normalize());
     }
-    this.col.scale.y = 0.15; this.col.position.y = h - 0.1;
+    this.hub.position.y = topY;
+    const colLen = Math.max(0.02, (h - 0.15) - topY); this.col.scale.y = colLen; this.col.position.y = topY + colLen / 2;
   }
   setHandheld(on) {
     this.handheld = on;
-    for (const [l] of this.legs) l.visible = !on; this.col.visible = !on;
-    if (!this.grip) { this.grip = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.13), mat(0x2b2f33)); this.grip.position.set(0, -0.11, -0.02); this.tilt.add(this.grip); setLayer(this.grip, 1); }
+    for (const [l] of this.legs) l.visible = !on; this.col.visible = !on; this.hub.visible = !on; this.fluid.visible = !on; this.blob.visible = !on;
+    if (!this.grip) { this.grip = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.13), M.rubber()); this.grip.position.set(0, -0.07, -0.02); this.tilt.add(this.grip); setLayer(this.grip, 1); }
     this.grip.visible = on;
   }
   setFocal(f) {
-    this.focal = f; const len = 0.035 + Math.min(0.22, f * 0.0011);
-    this.lens.scale.y = len; this.lens.position.set(0, 0.045, 0.015 + len / 2);
-    this.ring.position.set(0, 0.045, 0.015 + len);
-    this.lensFront = 0.015 + len;
+    this.focal = f; const len = 0.04 + Math.min(0.2, f * 0.001);
+    const front = setLensLength(this.lensG, len);
+    this.ring.position.set(0, 0.045, 0.006 + front - 0.03);
+    this.lensFront = 0.006 + front;
   }
   /** position de la pupille dans le repère monde */
   eye(v = new THREE.Vector3()) { return this.tilt.localToWorld(v.set(0, 0.045, this.lensFront + 0.01)); }
@@ -402,9 +430,10 @@ class StudioLight {
   constructor(type = 'softbox', role = 'key') {
     this.id = ++LIGHT_ID; this.type = type; this.role = role;
     this.group = new THREE.Group(); this.group.userData.draggable = 'light'; this.group.userData.ref = this;
-    this.stand = mesh(new THREE.CylinderGeometry(0.014, 0.014, 1), mat(0x8e969e, { metalness: 0.6, roughness: 0.35 })); this.group.add(this.stand);
+    this.stand = mesh(new THREE.CylinderGeometry(0.013, 0.016, 1, 14), M.metal(0xa3a9af, 0.3)); this.group.add(this.stand);
     this.base = new THREE.Group(); this.group.add(this.base);
-    for (let i = 0; i < 3; i++) { const l = mesh(new THREE.BoxGeometry(0.02, 0.02, 0.4), mat(0x6b737b)); l.rotation.y = i * 2.094; l.position.set(Math.sin(i * 2.094) * 0.18, 0.03, Math.cos(i * 2.094) * 0.18); this.base.add(l); }
+    for (let i = 0; i < 3; i++) { const a = i * 2.094; const l = mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.5, 10), M.plastic(0x232528, 0.4)); l.position.set(Math.sin(a) * 0.17, 0.2, Math.cos(a) * 0.17); l.rotation.set(Math.cos(a) * 0.95, 0, -Math.sin(a) * 0.95); this.base.add(l); const f = mesh(new THREE.SphereGeometry(0.014, 10, 8), M.rubber()); f.position.set(Math.sin(a) * 0.36, 0.012, Math.cos(a) * 0.36); this.base.add(f); }
+    { const hub = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 16), M.plastic(0x1e2023, 0.45)); hub.position.y = 0.38; this.base.add(hub); this.base.add(contactShadow(0.9, 0.9, 0.28)); }
     this.headG = new THREE.Group(); this.group.add(this.headG);
     this.spot = new THREE.SpotLight(0xffffff, 10, 0, 45 * D2R, 0.8, 2);
     this.spot.castShadow = true; this.spot.shadow.mapSize.set(1024, 1024); this.spot.shadow.bias = -0.0004; this.spot.shadow.normalBias = 0.02;
@@ -429,6 +458,10 @@ class StudioLight {
         m = mesh(geo, new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.7, side: THREE.DoubleSide }), { cast: false }); m.position.z = -0.12;
         this.headG.add(m);
         const f = mesh(new THREE.PlaneGeometry(s, s), front, { cast: false }); f.position.z = 0.07; this.headG.add(f);
+        const rim = M.plastic(0x18191b, 0.7);
+        for (const [w, hh, x, y] of [[s + 0.03, 0.018, 0, s / 2], [s + 0.03, 0.018, 0, -s / 2], [0.018, s, s / 2, 0], [0.018, s, -s / 2, 0]]) { const e = mesh(rb(w, hh, 0.03, 0.006), rim, { cast: false }); e.position.set(x, y, 0.06); this.headG.add(e); }
+        const cob = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.17, 28), M.plastic(0x2a2d31, 0.45), { cast: false }); cob.rotation.x = Math.PI / 2; cob.position.z = -0.4; this.headG.add(cob);
+        const fins = mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.05, 28), M.metal(0x6d7379, 0.4), { cast: false }); fins.rotation.x = Math.PI / 2; fins.position.z = -0.51; this.headG.add(fins);
         this.spot.position.set(0, 0, 0.1);
         break; }
       case 'panel': {
@@ -493,6 +526,7 @@ export class Studio {
     r.domElement.style.touchAction = 'none';
 
     this.scene = new THREE.Scene();
+    try { const pm = new THREE.PMREMGenerator(r); this.envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); this.scene.environment = this.envTex; this.scene.environmentIntensity = 0.32; } catch (_) { /* sans reflets */ }
     this.bgColor = themeColor('--viewport', '#34495f');
     this.scene.background = this.bgColor;
     this.themeH = () => { this.bgColor = themeColor('--viewport', '#34495f'); if (!this.env.outdoor) this.scene.background = this.bgColor; };
@@ -505,7 +539,7 @@ export class Studio {
     this.controls.target.set(0, 0.9, 0); this.controls.maxDistance = 30; this.controls.minDistance = 0.4;
     this.vcam = new THREE.PerspectiveCamera(30, 16 / 9, 0.03, 200);
 
-    this.hemi = new THREE.HemisphereLight(0xffffff, 0xcbbca6, this.opts.ambient * 2.2);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xcbbca6, this.opts.ambient * 1.7);
     this.scene.add(this.hemi);
     this.amb = new THREE.AmbientLight(0xfff6ec, this.opts.ambient * 0.5); this.scene.add(this.amb);
     this.sun = new THREE.DirectionalLight(0xfff1dc, 0);
@@ -576,7 +610,7 @@ export class Studio {
       }
       this.sun.intensity = 2.6; this.sun.position.set(6, 10, 5); this.sun.target.position.set(0, 0, 0);
       Object.assign(this.sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 }); this.sun.shadow.camera.updateProjectionMatrix();
-      this.hemi.intensity = 1.3; this.hemi.color.set(0xdcecff);
+      this.hemi.intensity = 1.1; this.hemi.color.set(0xdcecff); this.scene.environmentIntensity = 0.5;
       this.setWeather(this.weather || 'soleil');
     } else {
       this.clearParticles();
@@ -592,7 +626,7 @@ export class Studio {
       if (env.window) this.addOpening('window', env.window);
       if (env.back) this.addBackWall(env.back);
       for (const fx of env.fixtures || []) this.addFixture(fx);
-      this.hemi.intensity = this.opts.ambient * 2.2; this.amb.intensity = this.opts.ambient * 0.5;
+      this.hemi.intensity = this.opts.ambient * 1.7; this.amb.intensity = this.opts.ambient * 0.35; this.scene.environmentIntensity = 0.32;
       this.setNaturalLight(this.natural);
     }
     for (const [t, x, z, ry] of env.furniture || []) this.addFurniture(t, x, z, ry);
@@ -931,6 +965,7 @@ export class Studio {
     return e.distanceTo(t);
   }
   aimPoint(rig = this.rig) {
+    if (rig && rig.aimTarget) return rig.aimTarget.clone();
     if (rig && rig.aimIdx >= 0 && this.people[rig.aimIdx]) { const q = this.people[rig.aimIdx].headWorld(); q.y -= 0.06; return q; }
     if (this.aimHeight != null) { const q = this.groupHead(); q.y = this.aimHeight; return q; }
     const p = this.subjectTarget === 'chest' ? this.groupChest() : this.groupHead();
@@ -1126,8 +1161,39 @@ export class Studio {
     this.render();
     this.emit('frame', dt);
   }
+  /** Ligne des 180° (axe des regards) dessinée au sol, avec le côté autorisé en vert. pts = [{x,z},{x,z}], side = point du côté des caméras */
+  setAxisLine(pts, side = null) {
+    if (this.axisG) { this.scene.remove(this.axisG); this.axisG = null; }
+    if (!pts) return;
+    const g = new THREE.Group(); const [p, q] = pts;
+    const dir = new THREE.Vector3(q.x - p.x, 0, q.z - p.z).normalize(); const ext = 2.4;
+    const A = new THREE.Vector3(p.x, 0.014, p.z).addScaledVector(dir, -ext), B = new THREE.Vector3(q.x, 0.014, q.z).addScaledVector(dir, ext);
+    const len = A.distanceTo(B), n = Math.floor(len / 0.22), dashM = new THREE.MeshBasicMaterial({ color: 0xff4d4d, toneMapped: false });
+    const ang = Math.atan2(dir.x, dir.z);
+    for (let i = 0; i < n; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.13), dashM); d.rotation.set(-Math.PI / 2, 0, ang); d.position.copy(A).addScaledVector(dir, 0.11 + i * 0.22); g.add(d); }
+    const nrm = new THREE.Vector3(dir.z, 0, -dir.x);
+    let sg = 1; if (side) { const v = new THREE.Vector3(side.x - p.x, 0, side.z - p.z); sg = Math.sign(v.dot(nrm)) || 1; }
+    const mid = A.clone().lerp(B, 0.5);
+    for (const [c, k, op] of [[0x3ddc84, sg, 0.13], [0xff4d4d, -sg, 0.1]]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(3, len), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); pl.rotation.set(-Math.PI / 2, 0, ang); pl.position.copy(mid).addScaledVector(nrm, 1.5 * k); pl.position.y = 0.01; g.add(pl); }
+    const lab = labelSprite('Ligne des 180°', '#ff4d4d'); lab.position.copy(B).setY(0.25); g.add(lab);
+    setLayer(g, RIG_LAYER); this.axisG = g; this.scene.add(g);
+  }
+  /** Écran arrière de chaque caméra : affiche ce que la caméra filme (mis à jour quelques fois par seconde) */
+  updateScreens() {
+    if (this.noScreens) return;
+    this._scrN = (this._scrN || 0) + 1; if (this._scrN % 6) return;
+    const r = this.renderer;
+    for (const rig of this.rigs) {
+      if (!rig.screenMat || !rig.cam) continue;
+      if (this.orbitCam.position.distanceTo(rig.group.position) > 7) continue;
+      if (!rig.rt) { rig.rt = new THREE.WebGLRenderTarget(192, 108, { samples: 0 }); rig.rt.texture.colorSpace = THREE.LinearSRGBColorSpace; rig.screenMat.map = rig.rt.texture; rig.screenMat.needsUpdate = true; }
+      r.setRenderTarget(rig.rt); r.setScissorTest(false); r.setViewport(0, 0, 192, 108); r.setClearColor(this.bgColor); r.clear(); r.render(this.scene, rig.cam);
+    }
+    r.setRenderTarget(null);
+  }
   render() {
     const r = this.renderer, { w, h } = this.size;
+    if (this.main === 'orbit' || this.main === 'quad') this.updateScreens();
     r.setScissorTest(true);
     r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h);
     r.setClearColor(this.bgColor); r.clear();
@@ -1190,13 +1256,15 @@ export class Studio {
   }
   /** Plusieurs caméras : list = [{id,x,z,h,focal,aim,color}] (la première est la caméra A) */
   setCameras(list = []) {
-    for (const r of this.rigs.slice(1)) this.scene.remove(r.group);
+    for (const r of this.rigs.slice(1)) { this.scene.remove(r.group); if (r.rt) r.rt.dispose(); }
     this.rigs = [this.rigs[0]];
     this.rig = this.rigs[0]; this.vcam = this.rig.cam;
     const a = list[0];
+    const tgt = (c) => (c && c.target ? new THREE.Vector3(c.target.x, c.target.y, c.target.z) : null);
+    this.rig.aimTarget = tgt(a); if (a && a.id) this.rig.id = a.id;
     if (a) { this.rig.aimIdx = a.aim ?? -1; this.rig.color = a.color || '#2ec4b6'; this.rig.ring.material.color.set(this.rig.color); this.rig.ring.material.emissive.set(this.rig.color); }
     for (const c of list.slice(1)) {
-      const rig = new CameraRig(); rig.id = c.id; rig.aimIdx = c.aim ?? -1; rig.color = c.color || '#ff9a76';
+      const rig = new CameraRig(); rig.id = c.id; rig.aimIdx = c.aim ?? -1; rig.color = c.color || '#ff9a76'; rig.aimTarget = tgt(c);
       rig.cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.03, 200);
       rig.group.position.set(c.x, 0, c.z); rig.setHeight(c.h); rig.setFocal(c.focal); rig.autoAim = true;
       rig.ring.material.color.set(rig.color); rig.ring.material.emissive.set(rig.color);
@@ -1224,6 +1292,18 @@ export class Studio {
     this.pipRect = { x, y, w: pw, h: ph, cssY: h - y - ph };
   }
   snapshot() { this.render(); return this.renderer.domElement.toDataURL('image/png'); }
+  /** Image (JPEG) de ce que voit la caméra i */
+  captureRig(i, w = 320, h = 180) {
+    const rig = this.rigs[i]; if (!rig) return null;
+    const r = this.renderer, cv = r.domElement, dpr = r.getPixelRatio();
+    const W = Math.min(w, this.size.w), Hh = Math.round(W * 9 / 16);
+    if (rig.autoAim) rig.aim(this.aimPoint(rig)); rig.eye(rig.cam.position);
+    const ld = new THREE.Vector3(0, 0, 1).applyQuaternion(rig.tilt.getWorldQuaternion(new THREE.Quaternion())); rig.cam.lookAt(rig.cam.position.clone().add(ld));
+    r.setScissorTest(true); r.setViewport(0, 0, W, Hh); r.setScissor(0, 0, W, Hh); r.setClearColor(this.bgColor); r.clear(); r.render(this.scene, rig.cam); r.setScissorTest(false);
+    const out = document.createElement('canvas'); out.width = Math.round(W * dpr); out.height = Math.round(Hh * dpr);
+    out.getContext('2d').drawImage(cv, 0, cv.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
+    return out.toDataURL('image/jpeg', 0.85);
+  }
   dispose() {
     this.disposed = true; this.ro.disconnect();
     document.removeEventListener('visibilitychange', this.visHandler); document.removeEventListener('theme', this.themeH);
